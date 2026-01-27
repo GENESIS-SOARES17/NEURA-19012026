@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEURA ORACLE | FULL SYSTEM RESTORE</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/5.7.2/ethers.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --neon-blue: #00f2ff;
+            --neon-purple: #bc13fe;
+            --neon-red: #ff0055;
+            --neon-green: #39ff14;
+            --glass-bg: rgba(10, 10, 25, 0.7); 
+        }
+
+        body {
+            font-family: 'Share Tech Mono', monospace;
+            margin: 0;
+            background: #020617 url('background.jpg') no-repeat center center fixed;
+            background-size: cover;
+            color: #f8fafc;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* HUD ELEMENTS */
+        .hud-line {
+            position: fixed; width: 100%; height: 1px;
+            background: linear-gradient(90deg, transparent, var(--neon-blue), transparent);
+            z-index: 100; pointer-events: none; opacity: 0.2;
+            animation: scan-line 6s linear infinite;
+        }
+        @keyframes scan-line { 0% { top: -10%; } 100% { top: 110%; } }
+
+        .main-layout {
+            display: flex; flex-wrap: wrap; gap: 20px; justify-content: center;
+            padding: 40px 20px; position: relative; z-index: 10;
+        }
+
+        .container-box {
+            background: var(--glass-bg);
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(0, 242, 255, 0.3);
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            padding: 20px;
+        }
+
+        .game-panel { flex: 2; min-width: 500px; }
+        .side-panels { flex: 1; display: flex; flex-direction: column; gap: 20px; min-width: 350px; }
+
+        .web3-status {
+            display: flex; gap: 15px; background: rgba(0,0,0,0.5); 
+            padding: 10px; border-radius: 5px; margin-bottom: 20px; font-size: 0.8rem;
+            border-left: 4px solid var(--neon-blue);
+        }
+
+        .lane {
+            margin: 8px 0; height: 40px; background: rgba(255, 255, 255, 0.05);
+            display: flex; align-items: center; position: relative;
+            cursor: pointer; border: 1px solid rgba(255,255,255,0.1);
+            transition: 0.3s;
+        }
+        .lane.selected { border: 1px solid var(--neon-blue); box-shadow: inset 0 0 10px var(--neon-blue); }
+
+        .car-progress { height: 100%; padding-left: 15px; display: flex; align-items: center; font-family: 'Orbitron'; font-size: 0.7rem; transition: width 0.5s ease; }
+
+        .terminal-log {
+            height: 100px; background: rgba(0,0,0,0.8); color: var(--neon-green);
+            padding: 10px; font-size: 0.7rem; overflow-y: auto; margin-top: 15px;
+            border: 1px solid #333;
+        }
+
+        .btn-web3 {
+            font-family: 'Orbitron'; padding: 10px 20px; cursor: pointer;
+            border: 2px solid var(--neon-blue); background: transparent; color: var(--neon-blue); transition: 0.3s;
+        }
+        .btn-web3.connected { border-color: var(--neon-red); color: var(--neon-red); }
+        .btn-start { background: var(--neon-purple); color: white; border: none; width: 100%; padding: 12px; margin-top: 10px; cursor: pointer; font-family: 'Orbitron'; }
+        .btn-start:disabled { opacity: 0.3; }
+
+        input, select { background: rgba(0,0,0,0.6); color: var(--neon-blue); border: 1px solid var(--neon-purple); padding: 8px; font-family: 'Share Tech Mono'; width: 100%; margin-top: 5px; }
+    </style>
+</head>
+<body>
+
+    <div class="hud-line"></div>
+
+    <div class="main-layout">
+        <div class="container-box game-panel">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+                <h2 style="font-family:Orbitron; margin:0; color:var(--neon-blue)">NEURA CORE v3.0</h2>
+                <button id="authBtn" class="btn-web3" onclick="handleWallet()">CONNECT WALLET</button>
+            </div>
+
+            <div class="web3-status">
+                <div>NET: <span id="netName" style="color:var(--neon-blue)">OFFLINE</span></div>
+                <div style="margin-left:auto">ADDR: <span id="walletAddr" style="color:var(--neon-blue)">NOT DETECTED</span></div>
+            </div>
+            
+            <div id="raceArea"></div>
+            
+            <div class="terminal-log" id="terminal">> SYSTEM STANDBY. CONNECT WALLET TO BEGIN.</div>
+
+            <button id="startBtn" class="btn-start" disabled onclick="startRace()">EXECUTE PREDICTION</button>
+        </div>
+
+        <div class="side-panels">
+            <div class="container-box" style="height: 250px;">
+                <h4 style="font-family:Orbitron; margin:0 0 10px 0; font-size: 0.7rem;">LIVE_VOLATILITY</h4>
+                <canvas id="performanceChart"></canvas>
+            </div>
+
+            <div class="container-box">
+                <h4 style="font-family:Orbitron; margin:0 0 10px 0; color:var(--neon-purple)">PARITY_CONVERTER</h4>
+                <select id="calcFrom" onchange="convert()"></select>
+                <input type="number" id="calcAmount" value="1" oninput="convert()">
+                <div style="text-align:center; margin:5px 0;">⇅</div>
+                <select id="calcTo" onchange="convert()"></select>
+                <div id="calcResult" style="margin-top:15px; text-align:center; font-size:1.2rem; color:var(--neon-blue); border-top: 1px solid #333; padding-top: 10px;">0.0000</div>
+            </div>
+        </div>
+    </div>
+
+<script>
+    const CONFIG = {
+        "BTC": { id: "bitcoin", color: "#F7931A" },
+        "ETH": { id: "ethereum", color: "#627EEA" },
+        "SOL": { id: "solana", color: "#14F195" },
+        "BNB": { id: "binancecoin", color: "#F3BA2F" },
+        "ANKR": { id: "ankr", color: "#2075E8" },
+        "USDT": { id: "tether", color: "#26A17B" },
+        "USDC": { id: "usd-coin", color: "#2775CA" }
+    };
+
+    const ASSETS = Object.keys(CONFIG);
+    let myChart, selectedAsset = null, racing = false, lastPrices = {}, currentAccount = null;
+
+    // Build UI Components
+    const raceArea = document.getElementById('raceArea');
+    ASSETS.forEach(asset => {
+        raceArea.innerHTML += `
+            <div class="lane" id="lane-${asset}" onclick="selectCoin('${asset}')">
+                <div id="bar-${asset}" class="car-progress" style="background:${CONFIG[asset].color}CC; width:5%; border-right:2px solid #fff;">${asset}</div>
+                <div id="price-${asset}" style="font-size:0.7rem; color:var(--neon-blue); margin-left:10px;">$---</div>
+                <div style="margin-left:auto; padding-right:10px; font-size:0.6rem; color:#888">REAL_TIME_NODE</div>
+            </div>
+        `;
+        document.getElementById('calcFrom').innerHTML += `<option value="${asset}">${asset}</option>`;
+        document.getElementById('calcTo').innerHTML += `<option value="${asset}">${asset}</option>`;
+    });
+    document.getElementById('calcTo').value = "USDT";
+
+    function logTerminal(msg) {
+        const t = document.getElementById('terminal');
+        t.innerHTML = `> ${msg.toUpperCase()}<br>` + t.innerHTML;
+    }
+
+    // WEB3 CONNECTION
+    async function handleWallet() {
+        if (typeof window.ethereum !== 'undefined') {
+            try {
+                if (!currentAccount) {
+                    const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+                    currentAccount = accounts[0];
+                    
+                    document.getElementById('walletAddr').innerText = currentAccount.substring(0,6) + "..." + currentAccount.substring(38);
+                    document.getElementById('netName').innerText = "MAINNET";
+                    document.getElementById('authBtn').innerText = "DISCONNECT";
+                    document.getElementById('authBtn').classList.add('connected');
+                    document.getElementById('startBtn').disabled = false;
+                    
+                    logTerminal("LINK ESTABLISHED: " + currentAccount.substring(0,10));
+                    fetchPrices();
+                } else {
+                    location.reload();
+                }
+            } catch (err) { logTerminal("LINK REJECTED"); }
+        } else { alert("Install MetaMask!"); }
+    }
+
+    // MARKET DATA & CALCULATOR
+    async function fetchPrices() {
+        if(!currentAccount) return;
+        try {
+            const ids = ASSETS.map(a => CONFIG[a].id).join(',');
+            const res = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd`);
+            const data = await res.json();
+            ASSETS.forEach(asset => {
+                const price = data[CONFIG[asset].id].usd;
+                lastPrices[asset] = price;
+                document.getElementById(`price-${asset}`).innerText = "$" + (price < 1 ? price.toFixed(4) : price.toLocaleString());
+            });
+            convert();
+        } catch (e) { logTerminal("NODE_FETCH_ERROR"); }
+    }
+
+    function convert() {
+        const from = document.getElementById('calcFrom').value;
+        const to = document.getElementById('calcTo').value;
+        const amt = parseFloat(document.getElementById('calcAmount').value) || 0;
+        if (lastPrices[from] && lastPrices[to]) {
+            const res = (amt * lastPrices[from]) / lastPrices[to];
+            document.getElementById('calcResult').innerText = res.toLocaleString(undefined, {maximumFractionDigits: 4}) + " " + to;
+        }
+    }
+
+    function selectCoin(asset) {
+        if(racing || !currentAccount) return;
+        selectedAsset = asset;
+        ASSETS.forEach(a => document.getElementById(`lane-${a}`).classList.remove('selected'));
+        document.getElementById(`lane-${asset}`).classList.add('selected');
+        logTerminal("LOCKED ON: " + asset);
+    }
+
+    // PREDICTION ENGINE
+    function startRace() {
+        if(!selectedAsset) return logTerminal("SELECT TARGET FIRST");
+        racing = true;
+        document.getElementById('startBtn').disabled = true;
+        let time = 300;
+        const intrvl = setInterval(() => {
+            time--;
+            const vols = [];
+            ASSETS.forEach(asset => {
+                const b = document.getElementById(`bar-${asset}`);
+                const move = (Math.random() * 2.8 - 0.9);
+                const curW = parseFloat(b.style.width) || 5;
+                b.style.width = Math.min(curW + (move + 0.7), 98) + "%";
+                vols.push(move.toFixed(2));
+            });
+            if(myChart) { myChart.data.datasets[0].data = vols; myChart.update('none'); }
+            if(time <= 0) {
+                clearInterval(intrvl);
+                racing = false;
+                logTerminal("PREDICTION COMPLETE");
+                document.getElementById('startBtn').disabled = false;
+            }
+        }, 1000);
+    }
+
+    // CHART INITIALIZATION
+    const ctx = document.getElementById('performanceChart').getContext('2d');
+    myChart = new Chart(ctx, {
+        type: 'bar',
+        data: { labels: ASSETS, datasets: [{ data: ASSETS.map(() => 0), backgroundColor: ASSETS.map(a => CONFIG[a].color) }] },
+        options: { 
+            indexAxis: 'y', responsive: true, maintainAspectRatio: false, 
+            plugins: { legend: { display: false } },
+            scales: { x: { display: false }, y: { ticks: { color: '#00f2ff', font: { size: 9 } } } } 
+        }
+    });
+
+    setInterval(() => { if(currentAccount) fetchPrices(); }, 15000);
+</script>
+</body>
+</html>
